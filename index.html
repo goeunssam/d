@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>두더지 잡기 게임 (Whack-a-Mole)</title>
+    <style>
+        :root {
+            --grass-color: #a8e063;
+            --dirt-color: #5d4037;
+            --hole-bg: #3e2723;
+            --text-color: #2e7d32;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            background-color: var(--grass-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 상단 UI 레이아웃 */
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.8);
+            padding: 15px 30px;
+            border-radius: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .stats {
+            display: flex;
+            gap: 40px;
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--text-color);
+        }
+
+        .stat-item span {
+            display: block;
+            font-size: 14px;
+            color: #666;
+            text-transform: uppercase;
+        }
+
+        /* 게임 그리드 */
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 15px;
+            width: 90vw;
+            max-width: 500px;
+            aspect-ratio: 1 / 1;
+            padding: 10px;
+        }
+
+        .hole {
+            background-color: var(--hole-bg);
+            border-radius: 50%;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 0 10px 20px rgba(0,0,0,0.5), 0 4px 4px rgba(0,0,0,0.2);
+            border: 4px solid var(--dirt-color);
+        }
+
+        .mole {
+            position: absolute;
+            top: 100%; /* 기본적으로 아래에 숨김 */
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 5rem;
+            cursor: pointer;
+            transition: top 0.2s ease-out;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 모바일 대응 폰트 사이즈 조절 */
+        @media (max-width: 400px) {
+            .mole { font-size: 4rem; }
+            .stats { font-size: 20px; gap: 20px; }
+        }
+
+        .mole.up {
+            top: 5%;
+        }
+
+        /* 컨트롤 버튼 */
+        .start-btn {
+            margin-top: 30px;
+            padding: 15px 40px;
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+            background-color: #2e7d32;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: transform 0.1s, background-color 0.2s;
+        }
+
+        .start-btn:active {
+            transform: scale(0.95);
+        }
+
+        .start-btn:disabled {
+            background-color: #9e9e9e;
+            cursor: not-allowed;
+        }
+
+        /* 모달 스타일 */
+        #modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 300px;
+            width: 80%;
+        }
+
+        .modal-content h2 {
+            margin-top: 0;
+            color: #333;
+        }
+
+        .modal-content p {
+            font-size: 1.5rem;
+            margin: 20px 0;
+            font-weight: bold;
+            color: var(--text-color);
+        }
+
+        .restart-btn {
+            padding: 10px 25px;
+            font-size: 18px;
+            background: #2e7d32;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        /* 효과음 시뮬레이션용 클릭 애니메이션 */
+        .mole:active {
+            transform: translateX(-50%) scale(0.9);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="stats">
+            <div class="stat-item">
+                <span>TIME</span>
+                <div id="time-left">30</div>
+            </div>
+            <div class="stat-item">
+                <span>SCORE</span>
+                <div id="score">0</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="game-board" id="board">
+        <!-- 9개의 구멍 생성 -->
+        <div class="hole"><div class="mole">🦫</div></div>
+        <div class="hole"><div class="mole">🦫</div></div>
+        <div class="hole"><div class="mole">🦫</div></div>
+        <div class="hole"><div class="mole">🦫</div></div>
+        <div class="hole"><div class="mole">🦫</div></div>
+        <div class="hole"><div class="mole">🦫</div></div>
+        <div class="hole"><div class="mole">🦫</div></div>
+        <div class="hole"><div class="mole">🦫</div></div>
+        <div class="hole"><div class="mole">🦫</div></div>
+    </div>
+
+    <button id="start-btn" class="start-btn">게임 시작</button>
+
+    <!-- 게임 종료 모달 -->
+    <div id="modal-overlay">
+        <div class="modal-content">
+            <h2>게임 종료!</h2>
+            <p>최종 점수: <span id="final-score">0</span>점</p>
+            <button class="restart-btn" onclick="resetGame()">다시 시작</button>
+        </div>
+    </div>
+
+    <script>
+        const holes = document.querySelectorAll('.hole');
+        const moles = document.querySelectorAll('.mole');
+        const scoreDisplay = document.getElementById('score');
+        const timeDisplay = document.getElementById('time-left');
+        const startBtn = document.getElementById('start-btn');
+        const modal = document.getElementById('modal-overlay');
+        const finalScoreDisplay = document.getElementById('final-score');
+
+        let lastHole;
+        let timeUp = false;
+        let score = 0;
+        let countdown;
+        let gameTimer;
+        let moleTimer;
+
+        // 랜덤 시간 생성 (0.8초 ~ 1.5초)
+        function randomTime(min, max) {
+            return Math.round(Math.random() * (max - min) + min);
+        }
+
+        // 랜덤 구멍 선택 (이전과 중복되지 않게)
+        function randomHole(holes) {
+            const idx = Math.floor(Math.random() * holes.length);
+            const hole = holes[idx];
+            if (hole === lastHole) {
+                return randomHole(holes);
+            }
+            lastHole = hole;
+            return hole;
+        }
+
+        // 두더지 나타나기 로직
+        function peep() {
+            const time = randomTime(800, 1500);
+            const hole = randomHole(holes);
+            const mole = hole.querySelector('.mole');
+            
+            mole.classList.add('up');
+
+            moleTimer = setTimeout(() => {
+                mole.classList.remove('up');
+                if (!timeUp) peep();
+            }, time);
+        }
+
+        // 게임 시작
+        function startGame() {
+            resetUI();
+            score = 0;
+            timeUp = false;
+            startBtn.disabled = true;
+            
+            peep();
+            
+            // 30초 카운트다운
+            let timeLeft = 30;
+            countdown = setInterval(() => {
+                timeLeft--;
+                timeDisplay.textContent = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(countdown);
+                }
+            }, 1000);
+
+            // 게임 종료 타이머
+            gameTimer = setTimeout(() => {
+                timeUp = true;
+                showGameOver();
+            }, 30000);
+        }
+
+        // 초기화
+        function resetUI() {
+            scoreDisplay.textContent = 0;
+            timeDisplay.textContent = 30;
+            modal.style.display = 'none';
+            moles.forEach(m => m.classList.remove('up'));
+        }
+
+        function resetGame() {
+            modal.style.display = 'none';
+            startGame();
+        }
+
+        // 게임 종료 모달 표시
+        function showGameOver() {
+            finalScoreDisplay.textContent = score;
+            modal.style.display = 'flex';
+            startBtn.disabled = false;
+        }
+
+        // 클릭(히트) 처리
+        function bonk(e) {
+            if(!e.isTrusted) return; // 치트 방지
+            
+            // 점수 증가 및 즉시 숨기기
+            score += 10;
+            this.classList.remove('up');
+            scoreDisplay.textContent = score;
+        }
+
+        // 이벤트 리스너 등록
+        moles.forEach(mole => mole.addEventListener('click', bonk));
+        startBtn.addEventListener('click', startGame);
+
+    </script>
+</body>
+</html>
